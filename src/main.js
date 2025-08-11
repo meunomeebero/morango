@@ -31,9 +31,7 @@ class MainScene extends Phaser.Scene {
       frameWidth: ARM_FRAME_WIDTH,
       frameHeight: ARM_FRAME_HEIGHT,
     });
-    // HUD assets
-    this.load.image('ui-exit', 'assets/x-button.png');
-    this.load.image('ui-rank', 'assets/rank.png');
+    // HUD assets removed (exit and rank icons)
 
     // Enemy stages
     for (let i = 1; i <= 5; i += 1) {
@@ -110,8 +108,7 @@ class MainScene extends Phaser.Scene {
     // Full-screen touch: tap anywhere to punch
     this.input.on('pointerdown', () => this.handlePunch());
 
-    // In-canvas HUD (top-right)
-    this.createHUD();
+    // HUD removed
 
     // Score text: readable pixel font at top-left
     this.scoreText = this.add.text(8, 8, '0', {
@@ -128,38 +125,7 @@ class MainScene extends Phaser.Scene {
     this.resize({ width: this.scale.width, height: this.scale.height });
   }
 
-  createHUD() {
-    const margin = 8;
-    const topY = margin;
-    const rightX = GAME_WIDTH - margin;
-    const buttonSize = 40; // Similar size to score text
-
-    // Exit button
-    this.btnExit = this.add.image(rightX, topY, 'ui-exit')
-      .setOrigin(1, 0)
-      .setDisplaySize(buttonSize, buttonSize)
-      .setScrollFactor(0)
-      .setInteractive({ useHandCursor: true });
-    // Trophy (mobile)
-    this.btnRank = this.add.image(rightX - (buttonSize + 8), topY, 'ui-rank')
-      .setOrigin(1, 0)
-      .setDisplaySize(buttonSize, buttonSize)
-      .setScrollFactor(0)
-      .setInteractive({ useHandCursor: true });
-
-    // Prevent taps on HUD from triggering punches
-    this.btnExit.on('pointerdown', (pointer, lx, ly, event) => { event && event.stopPropagation(); window.showSaveModal && window.showSaveModal(); });
-    this.btnRank.on('pointerdown', (pointer, lx, ly, event) => { event && event.stopPropagation(); window.showRankingOverlay && window.showRankingOverlay(); });
-
-    this.updateHUDVisibility();
-  }
-
-  updateHUDVisibility() {
-    const isMobile = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
-    if (this.btnRank) this.btnRank.setVisible(!!isMobile);
-  }
-
-  // Buttons removed
+  // HUD and related buttons removed
 
   handlePunch() {
     if (this.isPaused || this.isHitting) return;
@@ -250,8 +216,7 @@ class MainScene extends Phaser.Scene {
     const width = gameSize.width;
     const height = gameSize.height;
     if (!width || !height) return;
-    // Re-evaluate HUD visibility on viewport changes
-    this.updateHUDVisibility && this.updateHUDVisibility();
+    // No HUD to update on resize
   }
 }
 
