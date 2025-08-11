@@ -144,9 +144,21 @@ class MainScene extends Phaser.Scene {
 
   applyHit() {
     this.totalHits += 1;
-    // Avoid queuing/accumulating many overlapping plays
+    
+    // Forcefully stop ALL instances of hit sound
     this.sound.stopByKey('hit');
-    this.sound.play('hit', { volume: 0.7, loop: false, seek: 0 });
+    
+    // Play hit sound with explicit one-shot configuration
+    // Using play() directly with config to ensure no persistent sound object
+    this.sound.play('hit', { 
+      volume: 0.7, 
+      loop: false,
+      delay: 0,
+      seek: 0,
+      rate: 1,
+      detune: 0,
+      mute: false
+    });
 
     // Update score text
     this.scoreText.setText(String(this.totalHits));
