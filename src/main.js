@@ -17,6 +17,7 @@ class MainScene extends Phaser.Scene {
     this.enemyStageIndex = 0; // 0..4 maps to Murango-1..5
     this.enemyKeyBase = 'Murango-';
     this.isHitting = false;
+    this.isPaused = false;
   }
 
   preload() {
@@ -30,6 +31,9 @@ class MainScene extends Phaser.Scene {
       frameWidth: ARM_FRAME_WIDTH,
       frameHeight: ARM_FRAME_HEIGHT,
     });
+    // HUD assets
+    this.load.image('ui-exit', 'assets/x-button.png');
+    this.load.image('ui-rank', 'assets/rank.png');
 
     // Enemy stages
     for (let i = 1; i <= 5; i += 1) {
@@ -45,6 +49,8 @@ class MainScene extends Phaser.Scene {
   }
 
   create() {
+    // Expose scene globally for UI controls
+    window.murangoScene = this;
     // Music (defer play until first interaction for mobile autoplay policies)
     this.theme = this.sound.add('theme', { loop: true, volume: 0.5 });
     this.sound.once(Phaser.Sound.Events.UNLOCKED, () => {
@@ -104,25 +110,59 @@ class MainScene extends Phaser.Scene {
     // Full-screen touch: tap anywhere to punch
     this.input.on('pointerdown', () => this.handlePunch());
 
-    // Score text at top using pixel font; scaled for crispness
-    this.scoreText = this.add.text(GAME_WIDTH / 2, 16, '0', {
-      fontFamily: '"Press Start 2P", system-ui, monospace',
-      fontSize: '12px',
+    // In-canvas HUD (top-right)
+    this.createHUD();
+
+    // Score text: readable pixel font at top-left
+    this.scoreText = this.add.text(8, 8, '0', {
+      fontFamily: 'VT323, monospace',
+      fontSize: '60px',
       color: '#ffffff',
-      align: 'center',
+      align: 'left',
       stroke: '#000000',
-      strokeThickness: 4,
-    }).setOrigin(0.5, 0).setScrollFactor(0);
+      strokeThickness: 3,
+    }).setOrigin(0, 0).setScrollFactor(0);
 
     // Resize handling
     this.scale.on('resize', this.resize, this);
     this.resize({ width: this.scale.width, height: this.scale.height });
   }
 
+  createHUD() {
+    const margin = 8;
+    const topY = margin;
+    const rightX = GAME_WIDTH - margin;
+    const buttonSize = 40; // Similar size to score text
+
+    // Exit button
+    this.btnExit = this.add.image(rightX, topY, 'ui-exit')
+      .setOrigin(1, 0)
+      .setDisplaySize(buttonSize, buttonSize)
+      .setScrollFactor(0)
+      .setInteractive({ useHandCursor: true });
+    // Trophy (mobile)
+    this.btnRank = this.add.image(rightX - (buttonSize + 8), topY, 'ui-rank')
+      .setOrigin(1, 0)
+      .setDisplaySize(buttonSize, buttonSize)
+      .setScrollFactor(0)
+      .setInteractive({ useHandCursor: true });
+
+    // Prevent taps on HUD from triggering punches
+    this.btnExit.on('pointerdown', (pointer, lx, ly, event) => { event && event.stopPropagation(); window.showSaveModal && window.showSaveModal(); });
+    this.btnRank.on('pointerdown', (pointer, lx, ly, event) => { event && event.stopPropagation(); window.showRankingOverlay && window.showRankingOverlay(); });
+
+    this.updateHUDVisibility();
+  }
+
+  updateHUDVisibility() {
+    const isMobile = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
+    if (this.btnRank) this.btnRank.setVisible(!!isMobile);
+  }
+
   // Buttons removed
 
   handlePunch() {
-    if (this.isHitting) return;
+    if (this.isPaused || this.isHitting) return;
     this.isHitting = true;
 
     // Animate arm
@@ -140,6 +180,14 @@ class MainScene extends Phaser.Scene {
 
     // Cooldown to prevent spam overlapping anims
     this.time.delayedCall(120, () => { this.isHitting = false; });
+  }
+
+  setPaused(paused) {
+    this.isPaused = paused;
+    // Optionally dim music when paused
+    if (this.theme) {
+      this.theme.setVolume(paused ? 0.25 : 0.5);
+    }
   }
 
   applyHit() {
@@ -202,6 +250,8 @@ class MainScene extends Phaser.Scene {
     const width = gameSize.width;
     const height = gameSize.height;
     if (!width || !height) return;
+    // Re-evaluate HUD visibility on viewport changes
+    this.updateHUDVisibility && this.updateHUDVisibility();
   }
 }
 

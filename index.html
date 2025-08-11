@@ -8,12 +8,12 @@
     <title>Murango</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
     <style>
       html, body {
         margin: 0;
         padding: 0;
-        background: #000;
+        background: #191919; /* outside game background */
         height: 100%;
         overscroll-behavior: none;
       }
@@ -28,12 +28,270 @@
         image-rendering: pixelated;
         image-rendering: crisp-edges;
       }
+      /* Branding stack (avatar above link) */
+      #branding {
+        position: fixed;
+        right: 12px;
+        bottom: 12px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 8px;
+        z-index: 30;
+      }
+      /* Brand link */
+      #brand {
+        color: #ffffff;
+        font-family: 'VT323', monospace;
+        font-size: 18px;
+        font-weight: 700; /* negrito */
+        text-decoration: none;
+        background: rgba(0, 0, 0, 0.35);
+        padding: 6px 10px;
+        border-radius: 10px;
+        border: 1px solid rgba(255,255,255,0.15);
+      }
+      #brand:active { transform: translateY(1px); }
+
+      #bero-avatar {
+        width: 64px;
+        height: 64px;
+        object-fit: cover;
+        border-radius: 22%; /* approximate iOS icon radius */
+        border: 4px solid #ffffff;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+        background: #000;
+      }
     </style>
   </head>
   <body>
     <div id="game"></div>
+    <div id="branding">
+      <img id="bero-avatar" src="./assets/bero.png" alt="Bero" />
+      <a id="brand" href="https://bero.land" target="_blank" rel="noopener">Feito por Bero</a>
+    </div>
+    
+    <!-- Ranking (desktop) -->
+    <div id="ranking-panel">
+      <div class="panel-title">Top 10</div>
+      <ol id="ranking-list"></ol>
+    </div>
+
+    <!-- Save name modal -->
+    <div id="save-modal" class="hidden">
+      <div class="modal-card">
+        <div class="modal-title">Salvar pontuação</div>
+        <input id="player-name" type="text" placeholder="Seu nome" />
+        <button id="btn-save">Salvar</button>
+        <button id="btn-cancel">Cancelar</button>
+      </div>
+    </div>
+
+    <!-- Mobile ranking overlay -->
+    <div id="mobile-ranking" class="hidden">
+      <button id="btn-back-game">←</button>
+      <div class="mobile-ranking-content">
+        <div class="panel-title">Top 10</div>
+        <ol id="mobile-ranking-list"></ol>
+      </div>
+      
+      <!-- Branding in mobile ranking -->
+      <div id="mobile-branding">
+        <img id="mobile-bero-avatar" src="./assets/bero.png" alt="Bero" />
+        <a id="mobile-brand" href="https://bero.land" target="_blank" rel="noopener">Feito por Bero</a>
+      </div>
+    </div>
     <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.0/dist/phaser.min.js"></script>
     <script src="./src/main.js"></script>
+    <script>
+      // Show avatar briefly when brand is clicked
+      const brandEl = document.getElementById('brand');
+      const avatarEl = document.getElementById('bero-avatar');
+      brandEl.addEventListener('click', function () {
+        if (!avatarEl) return;
+        avatarEl.style.display = 'block';
+        // Auto-hide after 2.5s
+        setTimeout(() => { avatarEl.style.display = 'none'; }, 2500);
+      });
+      // Tap avatar to hide immediately
+      avatarEl && avatarEl.addEventListener('click', function () {
+        avatarEl.style.display = 'none';
+      });
+      // Pixel UI styles and behavior
+      const style = document.createElement('style');
+      style.textContent = `
+        #ranking-panel {
+          position: fixed; left: 25%; top: 50%; transform: translate(-50%, -50%);
+          width: min(35vw, 400px); color: #fff; 
+          font-family: VT323, monospace; z-index: 25; text-align: center;
+        }
+        #ranking-panel .panel-title { font-size: clamp(24px, 4vw, 48px); margin-bottom: 10px; }
+        #ranking-list { margin: 0; padding-left: 0; list-style-position: inside; font-size: clamp(18px, 2.4vw, 32px); }
+        #ranking-list li { margin: 4px 0; }
+
+        #save-modal.hidden { display: none; }
+        #save-modal { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,0.6); z-index: 40; }
+        .modal-card { background: #111; color: #fff; border: 2px solid #fff; border-radius: 10px; padding: 12px; width: 90%; max-width: 320px; font-family: VT323, monospace; }
+        .modal-title { font-size: 24px; margin-bottom: 8px; }
+        #player-name { 
+          width: calc(100% - 20px); 
+          padding: 8px; 
+          font-size: 20px; 
+          font-family: VT323, monospace; 
+          color: #fff; 
+          background: #000; 
+          border: 2px solid #fff; 
+          border-radius: 8px; 
+          margin: 6px 0 10px; 
+          box-sizing: border-box;
+        }
+        #btn-save, #btn-cancel { 
+          font-family: VT323, monospace; font-size: 20px; color: #000; background: #fff; border: 2px solid #fff; border-radius: 8px; padding: 6px 10px; cursor: pointer; 
+        }
+        #btn-save { margin-right: 8px; }
+        
+        #btn-back-game {
+          position: absolute;
+          top: 16px;
+          left: 16px;
+          width: 48px;
+          height: 48px;
+          font-size: 32px;
+          color: #fff;
+          background: rgba(0, 0, 0, 0.5);
+          border: 2px solid #fff;
+          border-radius: 50%;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-family: system-ui;
+          line-height: 1;
+          padding: 0;
+        }
+
+        #mobile-ranking.hidden { display: none; }
+        #mobile-ranking { 
+          position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 35; color: #fff; 
+          font-family: VT323, monospace; display: flex; flex-direction: column;
+          align-items: center; justify-content: center;
+        }
+        .mobile-ranking-content {
+          width: 90%;
+          max-width: 500px;
+          text-align: center;
+        }
+        #mobile-ranking .panel-title { 
+          font-size: clamp(32px, 6vw, 48px);
+          margin-bottom: 20px;
+        }
+        #mobile-ranking-list { 
+          margin: 0; 
+          padding: 0;
+          list-style-position: inside; 
+          font-size: clamp(20px, 4vw, 28px);
+        }
+        #mobile-ranking-list li {
+          margin: 8px 0;
+        }
+        
+        /* Mobile branding inside ranking */
+        #mobile-branding {
+          position: absolute;
+          bottom: 12px;
+          right: 12px;
+          display: flex;
+          flex-direction: column;
+          align-items: flex-end;
+          gap: 8px;
+        }
+        #mobile-bero-avatar {
+          width: 64px;
+          height: 64px;
+          object-fit: cover;
+          border-radius: 22%;
+          border: 4px solid #ffffff;
+          box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+        }
+        #mobile-brand {
+          color: #ffffff;
+          font-family: 'VT323', monospace;
+          font-size: 18px;
+          font-weight: 700;
+          text-decoration: none;
+          background: rgba(0, 0, 0, 0.35);
+          padding: 6px 10px;
+          border-radius: 10px;
+          border: 1px solid rgba(255,255,255,0.15);
+        }
+
+        /* Mobile behavior: hide centered ranking and branding (use overlay) */
+        @media (max-width: 768px) {
+          #ranking-panel { display: none; }
+          #branding { display: none; }
+        }
+      `;
+      document.head.appendChild(style);
+
+      // Mock ranking data
+      const mockRanking = [
+        { name: 'Bero', score: 312 },
+        { name: 'Rafa', score: 287 },
+        { name: 'Lia', score: 250 },
+        { name: 'Kim', score: 200 },
+        { name: 'Zoe', score: 178 },
+        { name: 'Max', score: 150 },
+        { name: 'Noa', score: 130 },
+        { name: 'Ivy', score: 120 },
+        { name: 'Leo', score: 110 },
+        { name: 'Ana', score: 100 },
+      ];
+
+      function renderList(ol, data) {
+        ol.innerHTML = '';
+        data.forEach(entry => {
+          const li = document.createElement('li');
+          li.textContent = `${entry.name} — ${entry.score}`;
+          ol.appendChild(li);
+        });
+      }
+
+      renderList(document.getElementById('ranking-list'), mockRanking);
+      renderList(document.getElementById('mobile-ranking-list'), mockRanking);
+
+      // DOM refs for overlays
+      const saveModal = document.getElementById('save-modal');
+      const inputName = document.getElementById('player-name');
+      const btnSave = document.getElementById('btn-save');
+      const btnCancel = document.getElementById('btn-cancel');
+      const mobileRanking = document.getElementById('mobile-ranking');
+      const btnBackGame = document.getElementById('btn-back-game');
+
+      // Expose functions for Phaser HUD buttons
+      window.showSaveModal = function() {
+        window.murangoScene && window.murangoScene.setPaused(true);
+        saveModal.classList.remove('hidden');
+        inputName.focus();
+      };
+      window.showRankingOverlay = function() {
+        window.murangoScene && window.murangoScene.setPaused(true);
+        mobileRanking.classList.remove('hidden');
+      };
+      btnBackGame.addEventListener('click', () => {
+        mobileRanking.classList.add('hidden');
+        window.murangoScene && window.murangoScene.setPaused(false);
+      });
+      btnCancel.addEventListener('click', () => {
+        saveModal.classList.add('hidden');
+        window.murangoScene && window.murangoScene.setPaused(false);
+      });
+      btnSave.addEventListener('click', () => {
+        const name = inputName.value.trim() || 'Jogador';
+        console.log('Salvar score', name, window.murangoScene ? window.murangoScene.totalHits : 0);
+        saveModal.classList.add('hidden');
+        window.murangoScene && window.murangoScene.setPaused(false);
+      });
+    </script>
   </body>
   </html>
 
